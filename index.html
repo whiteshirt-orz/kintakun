@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f4e79">
+<title>きんたくん</title>
+<style>
+ :root {
+   --bg: #f4f6f8;
+   --card: #ffffff;
+   --text: #1a1a1a;
+   --sub: #5a6470;
+   --line: #d5dbe1;
+   --accent: #1f4e79;
+   --on-accent: #ffffff;
+   --plus: #1a7f37;
+   --minus: #c62828;
+ }
+ @media (prefers-color-scheme: dark) {
+   :root {
+     --bg: #15191d;
+     --card: #20262c;
+     --text: #eef1f4;
+     --sub: #a3adb8;
+     --line: #38414a;
+     --accent: #7fb3e6;
+     --on-accent: #15191d;
+     --plus: #5cc77a;
+     --minus: #ff7b72;
+   }
+ }
+ * { box-sizing: border-box; }
+ body {
+   margin: 0;
+   background: var(--bg);
+   color: var(--text);
+   font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+   font-size: 16px;
+   line-height: 1.5;
+ }
+ main {
+   max-width: 480px;
+   margin: 0 auto;
+   padding: 16px 16px 32px;
+ }
+ h1 {
+   font-size: 1.25rem;
+   margin: 4px 0 12px;
+   color: var(--accent);
+ }
+ .card {
+   background: var(--card);
+   border: 1px solid var(--line);
+   border-radius: 12px;
+   padding: 16px;
+   margin-bottom: 12px;
+ }
+ .field { margin-bottom: 14px; }
+ .field:last-child { margin-bottom: 0; }
+ .row {
+   display: grid;
+   grid-template-columns: 4.5em 1fr auto;
+   gap: 8px;
+   align-items: center;
+ }
+ label { font-weight: 600; }
+ input[type="text"] {
+   width: 100%;
+   font-size: 1.375rem;
+   padding: 8px 12px;
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   background: var(--card);
+   color: var(--text);
+   min-height: 48px;
+   font-variant-numeric: tabular-nums;
+ }
+ input[aria-invalid="true"] { border-color: var(--minus); border-width: 2px; }
+ .hint { color: var(--sub); font-size: 0.85rem; margin: 8px 0 0; }
+ .error { color: var(--minus); font-size: 0.9rem; font-weight: 600; margin: 4px 0 0 calc(4.5em + 8px); }
+ .error:empty { display: none; }
+ button {
+   font-size: 1rem;
+   font-weight: 600;
+   min-height: 48px;
+   min-width: 64px;
+   padding: 0 14px;
+   border-radius: 8px;
+   border: 1px solid var(--accent);
+   background: var(--accent);
+   color: var(--on-accent);
+   cursor: pointer;
+ }
+ button.secondary { background: transparent; color: var(--accent); }
+ .unit { min-width: 64px; }
+ .check {
+   display: flex;
+   align-items: center;
+   gap: 10px;
+   font-weight: 600;
+   min-height: 44px;
+ }
+ .check input { width: 22px; height: 22px; margin: 0; }
+ .result-label { color: var(--sub); font-size: 0.9rem; margin: 0; }
+ .result-main {
+   font-size: 3rem;
+   font-weight: 700;
+   letter-spacing: 0.02em;
+   margin: 0 0 4px;
+   font-variant-numeric: tabular-nums;
+ }
+ .diff { font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+ .diff.plus { color: var(--plus); }
+ .diff.minus { color: var(--minus); }
+ .pattern { margin-top: 8px; font-weight: 600; }
+ .detail { color: var(--sub); font-size: 0.9rem; margin-top: 4px; }
+ .message { color: var(--minus); font-weight: 600; }
+ .message:empty { display: none; }
+ .actions { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+ details { color: var(--sub); font-size: 0.9rem; }
+ details ul { padding-left: 1.2em; margin: 8px 0 0; }
+ summary { cursor: pointer; }
+ .note { color: var(--text); font-weight: 600; }
+ [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+ <h1>きんたくん（フレックス実働時間）</h1>
+
+ <section class="card" aria-label="出勤と退勤">
+   <div class="field">
+     <div class="row">
+       <label for="inTime">出勤</label>
+       <input type="text" id="inTime" inputmode="numeric" autocomplete="off" placeholder="例 759" aria-describedby="inErr">
+       <button type="button" data-now="inTime">今</button>
+     </div>
+     <div class="error" id="inErr"></div>
+   </div>
+   <div class="field">
+     <div class="row">
+       <label for="outTime">退勤</label>
+       <input type="text" id="outTime" inputmode="numeric" autocomplete="off" placeholder="例 1733" aria-describedby="outErr">
+       <button type="button" data-now="outTime">今</button>
+     </div>
+     <div class="error" id="outErr"></div>
+   </div>
+   <p class="hint">数字だけで入力できます（759 → 7:59、1733 → 17:33）。</p>
+ </section>
+
+ <section class="card" aria-label="休憩">
+   <label class="check"><input type="checkbox" id="manualBreak"> 休憩を手で指定する</label>
+   <div class="field" id="manualField" hidden>
+     <div class="row">
+       <label for="breakMin">休憩</label>
+       <input type="text" id="breakMin" inputmode="numeric" autocomplete="off" placeholder="例 60" aria-describedby="brErr">
+       <span class="unit">分</span>
+     </div>
+     <div class="error" id="brErr"></div>
+   </div>
+   <p class="hint" id="autoHint">出勤から退勤までにかかる休憩時間を、自動で差し引きます。</p>
+ </section>
+
+ <section class="card" aria-live="polite" aria-label="結果">
+   <p class="result-label">タイムカード端末に入力する実働時間</p>
+   <p class="result-main" id="work">--:--</p>
+   <div class="diff" id="diff"></div>
+   <div class="pattern" id="pattern"></div>
+   <div class="detail" id="breakDetail"></div>
+   <div class="message" id="message"></div>
+ </section>
+
+ <div class="actions">
+   <button type="button" class="secondary" id="clear">出勤・退勤をクリア</button>
+ </div>
+
+ <details class="card">
+   <summary>計算のしかた</summary>
+   <ul>
+     <li>実働時間 ＝ 退勤 − 出勤 − 休憩</li>
+     <li>休憩の時間帯：午前 10:00〜10:07（7 分）、昼 12:30〜13:15（45 分）、午後 15:00〜15:08（8 分）。通常の日は合計 1:00。</li>
+     <li>出勤から退勤までの時間と重なった休憩だけを差し引きます。午前休・午後休の日も、そのまま計算できます。</li>
+     <li class="note">休憩の時間帯の途中で出勤・退勤した場合の扱いは未確認です。今は仮に、重なった分だけ差し引いています（例：15:03 退勤なら午後の休憩は 3 分）。</li>
+     <li>「7:40 との差」は、定時（8:20〜17:00、実働 7:40）との比較です。</li>
+     <li>午前の区分：8:20 より前は早出、8:20 ちょうどは定時、後は Flex。午後の区分：17:00 より後は残業、17:00 ちょうどは定時、前は Flex。</li>
+     <li>昼休みの時刻は部署によって異なる場合があります。違う場合は「休憩を手で指定する」を使ってください。</li>
+     <li>入力した内容は、この端末のブラウザにだけ保存されます。日付が変わると出勤・退勤は消えます。</li>
+   </ul>
+ </details>
+</main>
+
+<script>
+ "use strict";
+
+ // ===== 設定（変更はここだけで済むようにまとめている） =====
+ // 時刻はすべて 0:00 からの分。
+ const START = 8 * 60 + 20;     // 定時の始業
+ const END = 17 * 60;           // 定時の終業
+ const STANDARD = 7 * 60 + 40;  // 定時勤務の実働
+
+ // 就業規則の休憩時間帯。昼休みは部署により異なる場合がある（将来のカスタム要素）。
+ const BREAKS = [
+   { name: "午前", start: 10 * 60,      end: 10 * 60 + 7 },
+   { name: "昼",   start: 12 * 60 + 30, end: 13 * 60 + 15 },
+   { name: "午後", start: 15 * 60,      end: 15 * 60 + 8 }
+ ];
+
+ // 休憩の時間帯の途中で出勤・退勤した場合の扱い（未確認のため仮に "overlap"）。
+ //   "overlap"  : 重なった分だけ引く
+ //   "any"      : 少しでも重なれば、その休憩をまるごと引く
+ //   "complete" : 休憩の時間帯の最初から最後までいた場合だけ引く
+ const BREAK_RULE = "overlap";
+
+ const STORAGE_KEY = "kintakun.v2";
+
+ // ===== 計算（DOM に依存しない） =====
+
+ // 全角の数字とコロンを半角にする。
+ function toHalfWidth(text) {
+   return String(text || "").replace(/[０-９：]/g, function (c) {
+     return c === "：" ? ":" : String.fromCharCode(c.charCodeAt(0) - 0xFEE0);
+   });
+ }
+
+ // 入力文字列 -> 分。"759" "0759" "7:59" "07:59" "7" を受け付ける。読めなければ null。
+ function parseTime(text) {
+   const s = toHalfWidth(text).trim();
+   if (s === "") return null;
+   let h, m, r;
+   if ((r = /^(\d{1,2}):(\d{2})$/.exec(s))) {
+     h = Number(r[1]); m = Number(r[2]);
+   } else if (/^\d{3,4}$/.test(s)) {
+     h = Number(s.slice(0, s.length - 2)); m = Number(s.slice(-2));
+   } else if (/^\d{1,2}$/.test(s)) {
+     h = Number(s); m = 0;
+   } else {
+     return null;
+   }
+   if (h > 23 || m > 59) return null;
+   return h * 60 + m;
+ }
+
+ // 分 -> "H:MM"（負の値は "-H:MM"）
+ function formatMinutes(total) {
+   const sign = total < 0 ? "-" : "";
+   const abs = Math.abs(total);
+   return sign + Math.floor(abs / 60) + ":" + String(abs % 60).padStart(2, "0");
+ }
+
+ // 出勤〜退勤と各休憩の時間帯から、差し引く休憩を求める。
+ function breakDeductions(inMin, outMin, rule) {
+   return BREAKS.map(function (b) {
+     const length = b.end - b.start;
+     const overlap = Math.max(0, Math.min(outMin, b.end) - Math.max(inMin, b.start));
+     let minutes;
+     if (rule === "any") minutes = overlap > 0 ? length : 0;
+     else if (rule === "complete") minutes = (inMin <= b.start && outMin >= b.end) ? length : 0;
+     else minutes = overlap;
+     return { name: b.name, minutes: minutes };
+   });
+ }
+
+ // manualBreak: 手で指定した休憩（分）。null なら自動計算。
+ function calculate(inMin, outMin, manualBreak, rule) {
+   if (inMin === null || outMin === null) return { ok: false, reason: "incomplete" };
+   if (outMin <= inMin) return { ok: false, reason: "order" };
+   let breakMin, items = null;
+   if (manualBreak === null || manualBreak === undefined) {
+     items = breakDeductions(inMin, outMin, rule || BREAK_RULE);
+     breakMin = items.reduce(function (sum, x) { return sum + x.minutes; }, 0);
+   } else {
+     breakMin = manualBreak;
+   }
+   const work = outMin - inMin - breakMin;
+   if (work < 0) return { ok: false, reason: "negative" };
+   const am = inMin < START ? "早出" : inMin === START ? "定時" : "Flex";
+   const pm = outMin > END ? "残業" : outMin === END ? "定時" : "Flex";
+   return {
+     ok: true,
+     work: work,
+     diff: work - STANDARD,
+     pattern: "午前" + am + "・午後" + pm,
+     breakMin: breakMin,
+     items: items
+   };
+ }
+
+ function nowMinutes() {
+   const d = new Date();
+   return d.getHours() * 60 + d.getMinutes();
+ }
+
+ function todayKey() {
+   const d = new Date();
+   return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+ }
+
+ // ===== 画面 =====
+ if (typeof document !== "undefined") {
+   const inEl = document.getElementById("inTime");
+   const outEl = document.getElementById("outTime");
+   const manualEl = document.getElementById("manualBreak");
+   const brEl = document.getElementById("breakMin");
+
+   function save() {
+     try {
+       localStorage.setItem(STORAGE_KEY, JSON.stringify({
+         date: todayKey(),
+         inTime: inEl.value,
+         outTime: outEl.value,
+         manual: manualEl.checked,
+         breakMin: brEl.value
+       }));
+     } catch (e) { /* 保存できない環境では何もしない */ }
+   }
+
+   function load() {
+     try {
+       const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+       if (!data || typeof data !== "object") return;
+       manualEl.checked = data.manual === true;
+       brEl.value = typeof data.breakMin === "string" ? data.breakMin : "";
+       if (data.date === todayKey()) {
+         inEl.value = typeof data.inTime === "string" ? data.inTime : "";
+         outEl.value = typeof data.outTime === "string" ? data.outTime : "";
+       }
+     } catch (e) { /* 読めなければ初期状態のまま */ }
+   }
+
+   // 時刻欄を読み、エラー表示を更新して分を返す。
+   function readTimeField(el, errId) {
+     const v = parseTime(el.value);
+     // 入力中は警告を出さず、欄を離れてから出す。
+     const bad = el.value.trim() !== "" && v === null && document.activeElement !== el;
+     el.setAttribute("aria-invalid", bad ? "true" : "false");
+     document.getElementById(errId).textContent = bad ? "時刻として読めません（例：759、17:33）" : "";
+     return v;
+   }
+
+   // 手で指定した休憩を読む。自動計算のときは value: null。
+   function readManualBreak() {
+     const errEl = document.getElementById("brErr");
+     if (!manualEl.checked) {
+       errEl.textContent = "";
+       brEl.setAttribute("aria-invalid", "false");
+       return { value: null, ok: true };
+     }
+     const s = toHalfWidth(brEl.value).trim();
+     const ok = /^\d{1,3}$/.test(s);
+     const bad = s !== "" && !ok && document.activeElement !== brEl;
+     brEl.setAttribute("aria-invalid", bad ? "true" : "false");
+     errEl.textContent = bad ? "分を数字で入力してください（例：60、52）" : "";
+     return { value: ok ? Number(s) : null, ok: ok };
+   }
+
+   function render() {
+     document.getElementById("manualField").hidden = !manualEl.checked;
+     document.getElementById("autoHint").hidden = manualEl.checked;
+
+     const inMin = readTimeField(inEl, "inErr");
+     const outMin = readTimeField(outEl, "outErr");
+     const mb = readManualBreak();
+
+     const workEl = document.getElementById("work");
+     const diffEl = document.getElementById("diff");
+     const patEl = document.getElementById("pattern");
+     const detEl = document.getElementById("breakDetail");
+     const msgEl = document.getElementById("message");
+     diffEl.className = "diff";
+     msgEl.textContent = "";
+
+     const r = mb.ok ? calculate(inMin, outMin, mb.value) : { ok: false, reason: "incomplete" };
+
+     if (!r.ok) {
+       workEl.textContent = "--:--";
+       diffEl.textContent = "";
+       patEl.textContent = "";
+       detEl.textContent = "";
+       if (r.reason === "order") msgEl.textContent = "退勤は出勤より後の時刻にしてください。";
+       if (r.reason === "negative") msgEl.textContent = "休憩が勤務時間より長くなっています。";
+       return;
+     }
+     workEl.textContent = formatMinutes(r.work);
+     diffEl.textContent = "7:40 との差 " + (r.diff > 0 ? "+" : "") + formatMinutes(r.diff);
+     if (r.diff > 0) diffEl.classList.add("plus");
+     if (r.diff < 0) diffEl.classList.add("minus");
+     patEl.textContent = r.pattern;
+     if (r.items) {
+       const parts = r.items.map(function (x) { return x.name + " " + x.minutes + " 分"; });
+       detEl.textContent = "休憩 " + formatMinutes(r.breakMin) + "（" + parts.join("／") + "）";
+     } else {
+       detEl.textContent = "休憩 " + formatMinutes(r.breakMin) + "（手で指定）";
+     }
+   }
+
+   // 入力が終わったら "H:MM" の形に整える。
+   function normalize(el) {
+     const v = parseTime(el.value);
+     if (v !== null) el.value = formatMinutes(v);
+   }
+
+   document.querySelectorAll("button[data-now]").forEach(function (btn) {
+     btn.addEventListener("click", function () {
+       document.getElementById(btn.dataset.now).value = formatMinutes(nowMinutes());
+       save();
+       render();
+     });
+   });
+   [inEl, outEl].forEach(function (el) {
+     el.addEventListener("input", function () { save(); render(); });
+     el.addEventListener("blur", function () { normalize(el); save(); render(); });
+     el.addEventListener("keydown", function (e) { if (e.key === "Enter") el.blur(); });
+   });
+   brEl.addEventListener("input", function () { save(); render(); });
+   brEl.addEventListener("blur", function () { render(); });
+   brEl.addEventListener("keydown", function (e) { if (e.key === "Enter") brEl.blur(); });
+   manualEl.addEventListener("change", function () { save(); render(); });
+   document.getElementById("clear").addEventListener("click", function () {
+     inEl.value = "";
+     outEl.value = "";
+     save();
+     render();
+   });
+
+   load();
+   render();
+ }
+</script>
+</body>
+</html>
